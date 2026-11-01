@@ -154,6 +154,11 @@ input.bad{border-color:#b33}
 .tblwrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
 .small{font-size:12px;color:var(--grey)}
 .linkbtn{background:none;border:0;color:var(--blue);cursor:pointer;text-decoration:underline;padding:0;font-size:13px}
+.ico{width:18px;height:18px;vertical-align:-4px;margin-left:6px}
+.icobtn{background:var(--mist);border:1px solid var(--line);color:var(--blue);border-radius:8px;width:32px;height:30px;cursor:pointer;display:inline-grid;place-items:center;padding:0;margin-right:6px}
+.icobtn .ico{margin:0}
+.icobtn:hover{background:#e6f1f7}
+.btn:disabled{opacity:.6;cursor:wait}
 @media (max-width:760px){.kpis{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.course{grid-template-columns:1fr}.top h1{font-size:20px}.top h1 .tag{font-size:14px}.top .toplogo{height:48px}}
 @page{size:A4 landscape;margin:0}
 @media print{
@@ -246,6 +251,7 @@ input.bad{border-color:#b33}
 <section id="v-cert" class="card hide">
   <div class="tools no-print">
     <button class="btn gold" onclick="window.print()">طباعة الشهادة / حفظ PDF</button>
+    <button class="btn" id="certDl" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>تنزيل الشهادة PDF</button>
     <button class="btn ghost" id="restart">تسجيل متدرب جديد</button>
   </div>
   <div class="certwrap">
@@ -282,6 +288,7 @@ input.bad{border-color:#b33}
     <input id="fq" placeholder="بحث بالاسم أو الجوال أو الجهة">
     <select id="fs"><option value="">كل الحالات</option><option value="p">حاصل على الشهادة</option><option value="q">في التقييم</option><option value="c">قيد الدورة</option></select>
     <button class="btn" id="csvBtn" type="button">تصدير Excel (CSV)</button>
+    <button class="btn gold" id="allCertBtn" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>تنزيل الشهادات PDF</button>
   </div>
   <div class="tblwrap"><table class="tbl"><thead><tr><th>#</th><th>الاسم</th><th>الجوال</th><th>الجهة</th><th>الفئة</th><th>تاريخ التسجيل</th><th>التقدم</th><th>المحاولات</th><th>الدرجة</th><th>الحالة</th><th>رقم الشهادة</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
   <p class="small" id="tcount"></p>
@@ -2994,9 +3001,10 @@ function renderAdmin(){
     <td dir="ltr" style="text-align:right">${esc(r.p.mobile)}</td><td>${esc(r.p.dept)}</td><td>${esc(r.p.role)}</td><td>${fmtD(r.regAt)}</td>
     <td>${r.done}/${r.total}</td><td>${r.attempts||0}</td><td>${r.score!=null?r.score+'٪':(r.lastScore!=null?'<span class="small">آخر محاولة '+r.lastScore+'٪</span>':'—')}</td>
     <td><span class="tag ${st}">${STL[st]}</span></td><td dir="ltr" class="small">${esc(r.cid||'—')}</td>
-    <td>${r.passedAt?`<button class="linkbtn" data-k="${esc(r._id)}">طباعة الشهادة</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="12" class="small" style="text-align:center;padding:20px">لا يوجد متدربون مطابقون.</td></tr>';
+    <td style="white-space:nowrap">${r.passedAt?`<button class="linkbtn" data-k="${esc(r._id)}">طباعة الشهادة</button><button class="icobtn" title="تنزيل الشهادة PDF" aria-label="تنزيل الشهادة PDF" data-dl="${esc(r._id)}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5M4 17v3h16v-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</td></tr>`}).join('')||'<tr><td colspan="12" class="small" style="text-align:center;padding:20px">لا يوجد متدربون مطابقون.</td></tr>';
   $('#tcount').textContent=`المعروض ${L.length} من ${n}`;
   $$('#tb .linkbtn').forEach(b=>b.onclick=()=>{const r=ROWS.find(x=>x._id===b.dataset.k);if(!r)return;renderCert(r);show('cert');setTimeout(()=>window.print(),300)});
+  $$('#tb .icobtn').forEach(b=>b.onclick=()=>{const r=ROWS.find(x=>x._id===b.dataset.dl);if(r)downloadCerts([r],b)});
 }
 function renderLessons(){
   $('#lsnNote').textContent=`${LESSONS.length} درسًا يراها المتدرب بهذا الترتيب، ثم التقييم الختامي (${QUIZ.length} سؤالًا، النجاح 80٪).`;
@@ -3046,6 +3054,54 @@ $('#csvBtn').onclick=async()=>{
       else sync()}catch(e){}
   }
 })();
+
+// ---------- certificate PDF download ----------
+let PDFLIBS=null;
+function loadLibs(){
+  if(PDFLIBS)return PDFLIBS;
+  const add=src=>new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+  PDFLIBS=Promise.all([add('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'),add('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')]).catch(e=>{PDFLIBS=null;throw e});
+  return PDFLIBS;
+}
+async function certCanvas(R){
+  renderCert(R);
+  const clone=$('#cert').cloneNode(true);clone.removeAttribute('id');
+  const box=document.createElement('div');box.style.cssText='position:fixed;left:-20000px;top:0;width:1123px;height:794px;direction:rtl';
+  box.appendChild(clone);document.body.appendChild(box);
+  try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+    return await html2canvas(clone,{scale:2,useCORS:true,logging:false,backgroundColor:'#ffffff',width:1123,height:794,windowWidth:1123})}
+  finally{box.remove()}
+}
+async function saveFile(fn,blob){
+  const dl=window.claude&&claude.use?await claude.use('downloads'):null;
+  if(dl){try{await dl.save({filename:fn,data:blob})}catch(e){if(e&&e.code!=='declined')alert('تعذر حفظ الملف.')}}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+}
+async function downloadCerts(list,btn){
+  list=list.filter(r=>r&&r.p&&r.passedAt);if(!list.length){alert('لا توجد شهادات صادرة للتنزيل.');return}
+  const label=btn?btn.innerHTML:'';if(btn){btn.disabled=true}
+  try{
+    await loadLibs();
+    const pdf=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
+    for(let i=0;i<list.length;i++){
+      if(btn&&list.length>1)btn.textContent=`جارٍ التجهيز ${i+1} من ${list.length}…`;
+      const c=await certCanvas(list[i]);
+      if(i)pdf.addPage('a4','landscape');
+      pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',0,0,297,210);
+    }
+    const one=list.length===1?list[0]:null;
+    const fn=one?('شهادة_'+String(one.p.nameAr||'متدرب').trim().replace(/\s+/g,'_')+'.pdf'):('شهادات_أخلاقيات_البحث_'+new Date().toISOString().slice(0,10)+'.pdf');
+    await saveFile(fn,pdf.output('blob'));
+  }catch(e){console.warn(e);alert('تعذر تجهيز ملف الشهادة. تأكد من الاتصال بالإنترنت ثم أعد المحاولة.')}
+  finally{if(btn){btn.disabled=false;btn.innerHTML=label}
+    if(S.p&&S.passedAt)renderCert()}
+}
+$('#certDl').onclick=e=>downloadCerts([S],e.currentTarget);
+$('#allCertBtn').onclick=e=>{
+  const q=$('#fq').value.trim().toLowerCase(),fs=$('#fs').value;
+  const L=ROWS.filter(r=>r.p&&r.passedAt&&(!fs||stat(r)===fs)&&(!q||[r.p.nameAr,r.p.nameEn,r.p.mobile,r.p.dept].join(' ').toLowerCase().includes(q)));
+  downloadCerts(L,e.currentTarget);
+};
 // ---------- verification ----------
 function verify(cid){
   cid=(cid||'').trim().toUpperCase();const out=$('#vres');$('#vcid').value=cid;
