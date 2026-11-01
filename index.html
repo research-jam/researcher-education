@@ -294,6 +294,14 @@ input.bad{border-color:#b33}
   <p class="small" id="tcount"></p>
   </div>
 </section>
+<section id="v-login" class="card hide">
+  <div class="vbox">
+    <h2>دخول لوحة التحكم</h2>
+    <p class="lead">هذه الصفحة لمسؤول الدورة فقط. أدخل كلمة المرور.</p>
+    <div style="display:flex;gap:10px"><input id="akey" type="password" dir="ltr" placeholder="كلمة المرور" autocomplete="current-password"><button class="btn" id="abtn" type="button">دخول</button></div>
+    <div id="ares"></div>
+  </div>
+</section>
 <section id="v-verify" class="card hide">
   <div class="vbox">
     <h2>التحقق من شهادة</h2>
@@ -2881,8 +2889,8 @@ function load(){try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){S={}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}sync()}
 function esc(t){return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function show(v){
-  ['reg','course','quiz','cert','admin','verify'].forEach(k=>$('#v-'+k).classList.toggle('hide',k!==v));
-  $('#steps').classList.toggle('hide',v==='admin'||v==='verify');
+  ['reg','course','quiz','cert','admin','verify','login'].forEach(k=>$('#v-'+k).classList.toggle('hide',k!==v));
+  $('#steps').classList.toggle('hide',v==='admin'||v==='verify'||v==='login');
   $('#howReg').classList.toggle('hide',v!=='reg');
   const order=['reg','course','quiz','cert'],i=order.indexOf(v);
   $$('#steps li').forEach((li,j)=>{li.classList.toggle('on',j===i);li.classList.toggle('done',j<i)});
@@ -3026,14 +3034,14 @@ function openAdmin(){
 }
 $('#adminBtn').onclick=openAdmin;
 
-$('#adminBack').onclick=()=>{adminOn=false;if(S.p&&S.passedAt){renderCert();show('cert')}else if(S.p){renderCourse();show('course')}else show('reg')};
+$('#adminBack').onclick=()=>{if(REMOTE){try{sessionStorage.removeItem('ksmc_ak')}catch(e){}location.href=location.pathname;return}adminOn=false;if(S.p&&S.passedAt){renderCert();show('cert')}else if(S.p){renderCourse();show('course')}else show('reg')};
 $('#fq').oninput=renderAdmin;$('#fs').onchange=renderAdmin;
 $('#csvBtn').onclick=async()=>{
   const H=['الاسم بالعربية','Name (EN)','الجوال','الجهة','الفئة','تاريخ التسجيل','الدروس المكتملة','المحاولات','الدرجة','تاريخ الإتمام','رقم الشهادة','الحالة'];
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const lines=[H.map(q).join(',')].concat(ROWS.filter(r=>r.p).map(r=>[r.p.nameAr,r.p.nameEn,r.p.mobile,r.p.dept,r.p.role,fmtD(r.regAt),r.done+'/'+r.total,r.attempts||0,r.score??'',fmtD(r.passedAt),r.cid||'',STL[stat(r)]].map(q).join(',')));
   const data='\ufeff'+lines.join('\r\n'),fn='متدربو_تثقيف_الباحث_'+new Date().toISOString().slice(0,10)+'.csv';
-  const dl=await claude.use('downloads');
+  const dl=window.claude&&claude.use?await claude.use('downloads'):null;
   if(dl){try{await dl.save({filename:fn,data})}catch(e){if(e&&e.code!=='declined')alert('تعذر حفظ الملف.')}}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download=fn;a.click()}
 };
@@ -3122,10 +3130,34 @@ $('#vbtn').onclick=()=>verify($('#vcid').value);
 $('#vcid').onkeydown=e=>{if(e.key==='Enter')verify($('#vcid').value)};
 $('#verifyLink').onclick=e=>{e.preventDefault();$('#vres').innerHTML='';$('#vcid').value='';show('verify')};
 $('#vback').onclick=e=>{e.preventDefault();if(S.p&&S.passedAt){renderCert();show('cert')}else if(S.p){renderCourse();show('course')}else show('reg')};
+
+// ---------- owner dashboard on the public site (central record) ----------
+let REMOTE=false;
+function loadRemote(key,silent){
+  const out=$('#ares');if(!BACKEND){out.innerHTML='<div class="vres no">السجل المركزي غير مرتبط.</div>';return}
+  if(!silent)out.innerHTML='<div class="vres">جارٍ التحميل…</div>';
+  const cb='acb'+Date.now(),sc=document.createElement('script');
+  const t=setTimeout(()=>{out.innerHTML='<div class="vres no">تعذّر الاتصال بالسجل المركزي.</div>';cleanup()},20000);
+  function cleanup(){clearTimeout(t);delete window[cb];sc.remove()}
+  window[cb]=r=>{cleanup();
+    if(r&&r.ok&&!Array.isArray(r.rows)){show('login');out.innerHTML='<div class="vres no">يلزم تحديث كود السجل المركزي في Google Apps Script ونشر إصدار جديد.</div>';return}
+    if(!r||!r.ok){try{sessionStorage.removeItem('ksmc_ak')}catch(e){}show('login');out.innerHTML='<div class="vres no">كلمة المرور غير صحيحة.</div>';return}
+    try{sessionStorage.setItem('ksmc_ak',key)}catch(e){}
+    REMOTE=true;ROWS=r.rows.filter(x=>x.nameAr).map(x=>({_id:x.tid,p:{nameAr:x.nameAr,nameEn:x.nameEn,mobile:x.mobile,dept:x.dept,role:x.role},regAt:x.regAt,done:x.done,total:LESSONS.length,attempts:x.attempts,lastScore:x.lastScore,score:x.score,passedAt:x.passedAt,cid:x.cid}));
+    adminOn=true;show('admin');$('#adminBack').textContent='تسجيل الخروج';
+    $('#adminNote').innerHTML='بيانات السجل المركزي للدورة. <button class="linkbtn" id="aref" type="button">تحديث البيانات</button>';
+    $('#aref').onclick=()=>loadRemote(key,true);setTab(TAB)};
+  sc.src=BACKEND+'?action=list&key='+encodeURIComponent(key)+'&callback='+cb;
+  sc.onerror=()=>{out.innerHTML='<div class="vres no">تعذّر الاتصال بالسجل المركزي.</div>';cleanup()};
+  document.head.appendChild(sc);
+}
+$('#abtn').onclick=()=>{const k=$('#akey').value.trim();if(k)loadRemote(k)};
+$('#akey').onkeydown=e=>{if(e.key==='Enter')$('#abtn').click()};
 // init
 load();
-const VQ=new URLSearchParams(location.search).get('verify');
-if(VQ){show('verify');verify(VQ)}
+const QP=new URLSearchParams(location.search),VQ=QP.get('verify');
+if(QP.has('admin')){let k=null;try{k=sessionStorage.getItem('ksmc_ak')}catch(e){}show('login');if(k)loadRemote(k)}
+else if(VQ){show('verify');verify(VQ)}
 else if(S.p&&S.passedAt){renderCert();show('cert')}
 else if(S.p&&S.view==='quiz'){renderCourse();goQuiz()}
 else if(S.p){renderCourse();show('course')}
