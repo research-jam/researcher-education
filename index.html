@@ -302,12 +302,12 @@ textarea:focus{outline:2px solid var(--sky);border-color:var(--sky)}
 </section>
 <section id="v-admin" class="card hide">
   <div class="row" style="margin-top:0"><h2>لوحة التحكم</h2><button class="btn ghost no-print" id="adminBack" type="button">العودة إلى الدورة</button></div>
-  <div class="tabs no-print"><button class="on" data-t="people" type="button">المتدربون</button><button data-t="att" id="tabAtt" class="hide" type="button">شهادات الحضور والشكر</button><button data-t="lessons" type="button">محتوى الدورة</button><button data-t="questions" type="button">الأسئلة والإجابات</button></div>
+  <div class="tabs no-print"><button class="on" data-t="people" type="button">المتدربون</button><button data-t="att" id="tabAtt" class="hide" type="button">شهادات الحضور المباشر</button><button data-t="lessons" type="button">محتوى الدورة</button><button data-t="questions" type="button">الأسئلة والإجابات</button></div>
   <div id="t-att" class="hide">
     <div id="attMsg" role="status" aria-live="polite"></div>
     <div class="asec no-print">
       <h3>إصدار شهادات جديدة</h3>
-      <div style="max-width:340px;margin-top:10px"><label for="aType">نوع الشهادة</label><select id="aType"><option value="">حضور دورة مباشرة</option><option value="thanks">شكر وتقدير على النشر العلمي</option></select></div>
+      <div class="hide" style="max-width:340px;margin-top:10px"><label for="aType">نوع الشهادة</label><select id="aType"><option value="">حضور دورة مباشرة</option><option value="thanks">شكر وتقدير على النشر العلمي</option></select></div>
       <p class="small" id="aHelp" style="margin:8px 0 0"></p>
       <div class="agrid">
         <div><label for="aCourseAr"><span id="lCourseAr">اسم الدورة بالعربية</span> <span class="req">*</span></label><input id="aCourseAr" value="أخلاقيات البحث وإجراءاته"></div>
