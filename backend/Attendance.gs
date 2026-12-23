@@ -1,5 +1,5 @@
 /**
- * شهادات الحضور المباشر – إضافة إلى السجل المركزي للدورة.
+ * شهادات الحضور المباشر وشهادات الشكر والتقدير – إضافة إلى السجل المركزي للدورة.
  * ملف مستقل: لا يغيّر بيانات المتدربين الحالية، ويحفظ في ورقة جديدة باسم «الحضور المباشر».
  *
  * التركيب (مرة واحدة):
@@ -14,19 +14,20 @@
  * 3) Deploy ← Manage deployments ← ✎ ← Version: New version ← Deploy (ليبقى الرابط نفسه).
  */
 var ATT_SHEET = 'الحضور المباشر';
-var ATT_COLS = ['id', 'nameAr', 'nameEn', 'mobile', 'dept', 'courseAr', 'courseEn', 'eventDate', 'hours', 'cid', 'issuedAt', 'updatedAt', 'revokedAt'];
+var ATT_COLS = ['id', 'nameAr', 'nameEn', 'mobile', 'dept', 'courseAr', 'courseEn', 'eventDate', 'hours', 'cid', 'issuedAt', 'updatedAt', 'revokedAt', 'type'];
+// type: فارغ = حضور مباشر، thanks = شكر وتقدير (courseAr عنوان البحث، courseEn المجلة والسنة، eventDate تاريخ الإصدار)
 var ATT_EDITABLE = ['nameAr', 'nameEn', 'mobile', 'dept', 'courseAr', 'courseEn', 'eventDate', 'hours'];
 var ATT_MAX = 300;
 
 /** التحقق العام من شهادة حضور. يعيد null لأي طلب آخر فيكمل الكود القديم عمله. */
 function attGet_(e) {
   var p = (e && e.parameter) || {};
-  if (p.action !== 'verify' || !/^KSMC-RA-/i.test(String(p.cid || '').trim())) return null;
+  if (p.action !== 'verify' || !/^KSMC-R[AT]-/i.test(String(p.cid || '').trim())) return null;
   var cid = String(p.cid).trim().toUpperCase();
   var r = attRead_(attSheet_()).filter(function (x) { return x.cid === cid; })[0];
   var out = !r ? { ok: true, valid: false }
-    : r.revokedAt ? { ok: true, valid: false, revoked: true, type: 'att' }
-    : { ok: true, valid: true, type: 'att', cid: r.cid, nameAr: r.nameAr, nameEn: r.nameEn, courseAr: r.courseAr, eventDate: r.eventDate, hours: r.hours };
+    : r.revokedAt ? { ok: true, valid: false, revoked: true, type: r.type || 'att' }
+    : { ok: true, valid: true, type: r.type || 'att', cid: r.cid, nameAr: r.nameAr, nameEn: r.nameEn, courseAr: r.courseAr, courseEn: r.courseEn, eventDate: r.eventDate, hours: r.hours };
   var cb = /^[A-Za-z_$][\w$]{0,60}$/.test(p.callback || '') ? p.callback : '';
   var s = JSON.stringify(out);
   return ContentService.createTextOutput(cb ? cb + '(' + s + ')' : s)
@@ -81,6 +82,8 @@ function attSheet_() {
     sh.getRange(1, 1, sh.getMaxRows(), ATT_COLS.length).setNumberFormat('@'); // نص: يحفظ صفر الجوال ويمنع الصيغ
     sh.getRange(1, 1, 1, ATT_COLS.length).setValues([ATT_COLS]);
     sh.setFrozenRows(1);
+  } else if (sh.getRange(1, ATT_COLS.length, 1, 1).getDisplayValues()[0][0] !== 'type') { // ورقة من الإصدار الأول
+    sh.getRange(1, 1, 1, ATT_COLS.length).setNumberFormat('@').setValues([ATT_COLS]);
   }
   return sh;
 }
@@ -103,15 +106,16 @@ function attWrite_(sh, row, recs) {
 function attClean_(x) {
   var r = {};
   ATT_EDITABLE.forEach(function (c) {
-    r[c] = String(x && x[c] != null ? x[c] : '').replace(/\s+/g, ' ').trim().replace(/^[=+@-]+(?!\d)/, '').slice(0, 160);
+    r[c] = String(x && x[c] != null ? x[c] : '').replace(/\s+/g, ' ').trim().replace(/^[=+@-]+(?!\d)/, '').slice(0, c === 'courseAr' ? 400 : 160);
   });
+  r.type = x && x.type === 'thanks' ? 'thanks' : '';
   var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.eventDate), dt = d && new Date(Date.UTC(+d[1], d[2] - 1, +d[3]));
   r.valid = !!(r.nameAr && r.courseAr && dt && dt.toISOString().slice(0, 10) === r.eventDate);
   return r;
 }
 
 /** الشخص نفسه في الدورة نفسها واليوم نفسه = شهادة واحدة. */
-function attKey_(r) { return [r.nameAr, r.mobile, r.courseAr, r.eventDate].join('|').toLowerCase(); }
+function attKey_(r) { return [r.type || '', r.nameAr, r.mobile, r.courseAr, r.eventDate].join('|').toLowerCase(); }
 
 function attIssue_(b) {
   var items = Array.isArray(b.items) ? b.items : [];
@@ -125,7 +129,7 @@ function attIssue_(b) {
     var k = attKey_(r);
     if (keys[k]) return;
     keys[k] = 1;
-    do { r.cid = 'KSMC-RA-' + r.eventDate.slice(0, 4) + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(); } while (cids[r.cid]);
+    do { r.cid = (r.type ? 'KSMC-RT-' : 'KSMC-RA-') + r.eventDate.slice(0, 4) + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(); } while (cids[r.cid]);
     cids[r.cid] = 1;
     r.id = Utilities.getUuid(); r.issuedAt = now; r.updatedAt = now; r.revokedAt = '';
     add.push(r);
@@ -150,6 +154,7 @@ function attUpdate_(b) {
   var c = attClean_(b.item);
   if (!c.valid) return { ok: false, error: 'bad_items' };
   return attEdit_(b.id, function (r, rows) {
+    c.type = r.type; // النوع ورقم الشهادة لا يتغيران بالتعديل
     var k = attKey_(c);
     if (rows.some(function (x) { return x.id !== r.id && attKey_(x) === k; })) return 'duplicate';
     ATT_EDITABLE.forEach(function (f) { r[f] = c[f]; });
