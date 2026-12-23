@@ -96,12 +96,12 @@ input.bad{border-color:#b33}
 .cert.att .attOnly{display:block}
 .cert .attStrip{position:absolute;left:9.9615%;top:21.7181%;width:80.0342%;height:46.461%}
 .cert .ovT{left:0;right:0;text-align:center}
-.cert .aT1{top:22.4%;font-size:50px;line-height:1.3;color:#126A9A}
-.cert .aT2{top:31.4%;font-size:14px;letter-spacing:4.5px;color:#B8963E;direction:ltr;font-family:Arial,sans-serif}
-.cert .aT3{top:36.6%;font-size:19px}
-.cert .aT4{top:54.6%;font-size:19px}
+.cert .aT1{top:21.3%;font-size:50px;line-height:1.3;color:#126A9A}
+.cert .aT2{top:30.9%;font-size:14px;letter-spacing:4.5px;color:#B8963E;direction:ltr;font-family:Arial,sans-serif}
+.cert .aT3{top:36.2%;font-size:19px}
+.cert .aT4{top:54.2%;font-size:19px}
 .cert .aT5{top:58.8%;font-size:27px;line-height:1.5;color:#126A9A}
-.cert .aT6{top:64.4%;font-size:16px;color:#595959;direction:ltr}
+.cert .aT6{top:63.5%;font-size:16px;color:#595959;direction:ltr}
 .cert .aT5.long{left:17%;right:17%;top:59%;white-space:normal;line-height:1.35}
 .cert.thx .aT3{font-size:17px}.cert.thx .aT6{top:65.5%}
 .cert.att .ovDate.solo{left:0;right:0;text-align:center}
@@ -302,12 +302,12 @@ textarea:focus{outline:2px solid var(--sky);border-color:var(--sky)}
 </section>
 <section id="v-admin" class="card hide">
   <div class="row" style="margin-top:0"><h2>لوحة التحكم</h2><button class="btn ghost no-print" id="adminBack" type="button">العودة إلى الدورة</button></div>
-  <div class="tabs no-print"><button class="on" data-t="people" type="button">المتدربون</button><button data-t="att" id="tabAtt" class="hide" type="button">شهادات الحضور المباشر</button><button data-t="lessons" type="button">محتوى الدورة</button><button data-t="questions" type="button">الأسئلة والإجابات</button></div>
+  <div class="tabs no-print"><button class="on" data-t="people" type="button">المتدربون</button><button data-t="att" id="tabAtt" class="hide" type="button">شهادات الحضور</button><button data-t="lessons" type="button">محتوى الدورة</button><button data-t="questions" type="button">الأسئلة والإجابات</button></div>
   <div id="t-att" class="hide">
     <div id="attMsg" role="status" aria-live="polite"></div>
     <div class="asec no-print">
       <h3>إصدار شهادات جديدة</h3>
-      <div class="hide" style="max-width:340px;margin-top:10px"><label for="aType">نوع الشهادة</label><select id="aType"><option value="">حضور دورة مباشرة</option><option value="thanks">شكر وتقدير على النشر العلمي</option></select></div>
+      <div class="hide" style="max-width:340px;margin-top:10px"><label for="aType">نوع الشهادة</label><select id="aType"><option value="">حضور دورة</option><option value="thanks">شكر وتقدير على النشر العلمي</option></select></div>
       <p class="small" id="aHelp" style="margin:8px 0 0"></p>
       <div class="agrid">
         <div><label for="aCourseAr"><span id="lCourseAr">اسم الدورة بالعربية</span> <span class="req">*</span></label><input id="aCourseAr" value="أخلاقيات البحث وإجراءاته"></div>
@@ -3052,7 +3052,7 @@ $('#submitQuiz').onclick=async()=>{
 };
 // certificate
 let CUR=null;
-const CT={att:['شهادة حضور','CERTIFICATE OF ATTENDANCE','تشهد الإدارة التنفيذية للشؤون الأكاديمية والتدريب والأبحاث بمدينة الملك سلمان بن عبدالعزيز الطبية بحضور','مباشرةً الدورة التدريبية','تاريخ الحضور: '],
+const CT={att:['شهادة حضور','CERTIFICATE OF ATTENDANCE','تشهد الإدارة التنفيذية للشؤون الأكاديمية والتدريب والأبحاث بمدينة الملك سلمان بن عبدالعزيز الطبية بحضور','الدورة التدريبية','تاريخ الحضور: '],
   thanks:['شهادة شكر وتقدير','CERTIFICATE OF APPRECIATION','تتقدم الإدارة التنفيذية للشؤون الأكاديمية والتدريب والأبحاث بمدينة الملك سلمان بن عبدالعزيز الطبية بالشكر والتقدير إلى','تقديرًا للإسهام العلمي في البحث المنشور','تاريخ النشر: ']};
 // تاريخ النشر قد يكون سنة، أو سنة وشهرًا، أو تاريخًا كاملًا
 function evDate(s){const f=(s+'-01-01').slice(0,10),o={year:'numeric'};if(s.length>4)o.month='long';if(s.length>7)o.day='numeric';return new Date(f+'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',o)}
@@ -3271,7 +3271,7 @@ function attType(){
   if(t!==aT){AF[aT]=v.map(k=>$(k).value);dateField($('#aDate'),t);v.forEach((k,i)=>$(k).value=AF[t][i]);aT=t}
   $('#lCourseAr').textContent=LB[t][0];$('#lCourseEn').textContent=LB[t][1];$('#lDate').textContent=LB[t][2];
   $('#hoursBox').classList.toggle('hide',!!t);$('#aCourseAr').dir=t?'auto':'rtl';
-  $('#aHelp').textContent=t?'للباحثين المشاركين في بحث منشور. أصدر كل بحث على حدة، ويظهر في الشهادة عنوانه ومجلته وتاريخ نشره. اكتب السنة 2026، أو الشهر 2026-10، أو التاريخ كاملًا 2026-10-15.':'للمتدربين الذين حضروا الدورة مباشرة. تصدر «شهادة حضور» دون درجة، ولها رقم ورمز QR للتحقق.';
+  $('#aHelp').textContent=t?'للباحثين المشاركين في بحث منشور. أصدر كل بحث على حدة، ويظهر في الشهادة عنوانه ومجلته وتاريخ نشره. اكتب السنة 2026، أو الشهر 2026-10، أو التاريخ كاملًا 2026-10-15.':'للمتدربين الذين حضروا الدورة. تصدر «شهادة حضور» دون درجة، ولها رقم ورمز QR للتحقق.';
   attPreview();
 }
 $('#aType').onchange=attType;
