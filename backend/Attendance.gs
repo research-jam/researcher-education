@@ -15,7 +15,7 @@
  */
 var ATT_SHEET = 'الحضور المباشر';
 var ATT_COLS = ['id', 'nameAr', 'nameEn', 'mobile', 'dept', 'courseAr', 'courseEn', 'eventDate', 'hours', 'cid', 'issuedAt', 'updatedAt', 'revokedAt', 'type'];
-// type: فارغ = حضور مباشر، thanks = شكر وتقدير (courseAr عنوان البحث، courseEn المجلة والسنة، eventDate تاريخ الإصدار)
+// type: فارغ = حضور مباشر، thanks = شكر وتقدير (courseAr عنوان البحث، courseEn المجلة، eventDate تاريخ النشر: سنة أو سنة-شهر أو تاريخ كامل)
 var ATT_EDITABLE = ['nameAr', 'nameEn', 'mobile', 'dept', 'courseAr', 'courseEn', 'eventDate', 'hours'];
 var ATT_MAX = 300;
 
@@ -109,8 +109,9 @@ function attClean_(x) {
     r[c] = String(x && x[c] != null ? x[c] : '').replace(/\s+/g, ' ').trim().replace(/^[=+@-]+(?!\d)/, '').slice(0, c === 'courseAr' ? 400 : 160);
   });
   r.type = x && x.type === 'thanks' ? 'thanks' : '';
-  var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.eventDate), dt = d && new Date(Date.UTC(+d[1], d[2] - 1, +d[3]));
-  r.valid = !!(r.nameAr && r.courseAr && dt && dt.toISOString().slice(0, 10) === r.eventDate);
+  var full = r.type && /^\d{4}(-\d{2})?$/.test(r.eventDate) ? (r.eventDate + '-01-01').slice(0, 10) : r.eventDate;
+  var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(full), dt = d && new Date(Date.UTC(+d[1], d[2] - 1, +d[3]));
+  r.valid = !!(r.nameAr && r.courseAr && dt && !isNaN(dt) && dt.toISOString().slice(0, 10) === full);
   return r;
 }
 
@@ -129,7 +130,7 @@ function attIssue_(b) {
     var k = attKey_(r);
     if (keys[k]) return;
     keys[k] = 1;
-    do { r.cid = (r.type ? 'KSMC-RT-' : 'KSMC-RA-') + r.eventDate.slice(0, 4) + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(); } while (cids[r.cid]);
+    do { r.cid = (r.type ? 'KSMC-RT-' : 'KSMC-RA-') + (r.type ? now : r.eventDate).slice(0, 4) + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase(); } while (cids[r.cid]);
     cids[r.cid] = 1;
     r.id = Utilities.getUuid(); r.issuedAt = now; r.updatedAt = now; r.revokedAt = '';
     add.push(r);
@@ -151,10 +152,11 @@ function attEdit_(id, fn) {
 }
 
 function attUpdate_(b) {
-  var c = attClean_(b.item);
-  if (!c.valid) return { ok: false, error: 'bad_items' };
   return attEdit_(b.id, function (r, rows) {
-    c.type = r.type; // النوع ورقم الشهادة لا يتغيران بالتعديل
+    var item = b.item || {};
+    item.type = r.type; // النوع ورقم الشهادة لا يتغيران بالتعديل
+    var c = attClean_(item);
+    if (!c.valid) return 'bad_items';
     var k = attKey_(c);
     if (rows.some(function (x) { return x.id !== r.id && attKey_(x) === k; })) return 'duplicate';
     ATT_EDITABLE.forEach(function (f) { r[f] = c[f]; });

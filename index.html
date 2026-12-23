@@ -3053,7 +3053,9 @@ $('#submitQuiz').onclick=async()=>{
 // certificate
 let CUR=null;
 const CT={att:['شهادة حضور','CERTIFICATE OF ATTENDANCE','تشهد الإدارة التنفيذية للشؤون الأكاديمية والتدريب والأبحاث بمدينة الملك سلمان بن عبدالعزيز الطبية بحضور','مباشرةً الدورة التدريبية','تاريخ الحضور: '],
-  thanks:['شهادة شكر وتقدير','CERTIFICATE OF APPRECIATION','تتقدم الإدارة التنفيذية للشؤون الأكاديمية والتدريب والأبحاث بمدينة الملك سلمان بن عبدالعزيز الطبية بالشكر والتقدير إلى','تقديرًا للإسهام العلمي في البحث المنشور','تاريخ الإصدار: ']};
+  thanks:['شهادة شكر وتقدير','CERTIFICATE OF APPRECIATION','تتقدم الإدارة التنفيذية للشؤون الأكاديمية والتدريب والأبحاث بمدينة الملك سلمان بن عبدالعزيز الطبية بالشكر والتقدير إلى','تقديرًا للإسهام العلمي في البحث المنشور','تاريخ النشر: ']};
+// تاريخ النشر قد يكون سنة، أو سنة وشهرًا، أو تاريخًا كاملًا
+function evDate(s){const f=(s+'-01-01').slice(0,10),o={year:'numeric'};if(s.length>4)o.month='long';if(s.length>7)o.day='numeric';return new Date(f+'T12:00:00').toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',o)}
 function renderCert(R){R=R||S;CUR=R;
   const T=CT[R.type],att=!!T,thx=R.type==='thanks';$('#cert').classList.toggle('att',att);$('#cert').classList.toggle('thx',thx);
   if(T)[1,2,3,4].forEach(i=>$('#cT'+i).textContent=T[i-1]);
@@ -3064,7 +3066,7 @@ function renderCert(R){R=R||S;CUR=R;
   $('#restart').classList.toggle('hide',adminOn);$('#certBack').classList.toggle('hide',!adminOn);
   $('#cName').textContent=R.p.nameAr;$('#cNameEn').textContent=R.p.nameEn;
   const d=new Date(R.passedAt);
-  $('#cDate').textContent=d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{year:'numeric',month:'long',day:'numeric'});
+  $('#cDate').textContent=T?evDate(R.eventDate):d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{year:'numeric',month:'long',day:'numeric'});
   $('#cScore').textContent=att?R.hours:R.score+'٪';$('#cId').textContent='Certificate No. '+R.cid;
   try{const q=qrcode(0,'M');q.addData(SITE_URL+'?verify='+encodeURIComponent(R.cid));q.make();$('#cQR').innerHTML=q.createSvgTag({cellSize:2,margin:0,scalable:true})}catch(e){$('#cQR').innerHTML=''}
 }
@@ -3213,7 +3215,7 @@ function verify(cid){
   window[cb]=r=>{cleanup();
     if(r&&r.revoked){out.innerHTML='<div class="vres no">✖ هذه الشهادة ملغاة ولم تعد سارية.</div>';return}
     if(r&&r.valid&&r.type==='thanks'){
-      out.innerHTML=`<div class="vres ok">✔ <b>شهادة شكر وتقدير صحيحة</b> على الإسهام العلمي في البحث المنشور:<br><bdi>${esc(r.courseAr)}</bdi>${r.courseEn?`<br><bdi>${esc(r.courseEn)}</bdi>`:''}<br>الاسم: <b>${esc(r.nameAr)}</b>${r.nameEn?` <span dir="ltr">(${esc(r.nameEn)})</span>`:''}<br>تاريخ الإصدار: ${fmtD(r.eventDate+'T12:00:00')}<br>رقم الشهادة: <span dir="ltr">${esc(r.cid)}</span></div>`;return}
+      out.innerHTML=`<div class="vres ok">✔ <b>شهادة شكر وتقدير صحيحة</b> على الإسهام العلمي في البحث المنشور:<br><bdi>${esc(r.courseAr)}</bdi>${r.courseEn?`<br><bdi>${esc(r.courseEn)}</bdi>`:''}<br>الاسم: <b>${esc(r.nameAr)}</b>${r.nameEn?` <span dir="ltr">(${esc(r.nameEn)})</span>`:''}<br>تاريخ النشر: ${evDate(r.eventDate)}<br>رقم الشهادة: <span dir="ltr">${esc(r.cid)}</span></div>`;return}
     if(r&&r.valid&&r.type==='att'){
       out.innerHTML=`<div class="vres ok">✔ <b>شهادة حضور صحيحة</b> للدورة التدريبية «${esc(r.courseAr)}».<br>الاسم: <b>${esc(r.nameAr)}</b>${r.nameEn?` <span dir="ltr">(${esc(r.nameEn)})</span>`:''}<br>تاريخ الحضور: ${fmtD(r.eventDate+'T12:00:00')}${r.hours?`<br>عدد الساعات: ${esc(r.hours)}`:''}<br>رقم الشهادة: <span dir="ltr">${esc(r.cid)}</span></div>`;return}
     if(r&&r.valid){const d=new Date(r.passedAt).toLocaleDateString('ar-SA-u-ca-gregory-nu-latn',{year:'numeric',month:'long',day:'numeric'});
@@ -3260,20 +3262,21 @@ async function attApi(action,extra){
   if(!r||!r.ok||!Array.isArray(r.rows))throw new Error(r&&r.error||'net');
   ATT=r.rows.filter(x=>x.id);return r;
 }
-const attRec=r=>({type:r.type||'att',_id:r.id,p:{nameAr:r.nameAr,nameEn:r.nameEn},passedAt:r.eventDate+'T12:00:00',courseAr:r.courseAr,courseEn:r.courseEn,hours:r.hours,cid:r.cid});
-const LB={'':['اسم الدورة بالعربية','اسم الدورة بالإنجليزية','تاريخ الحضور'],thanks:['عنوان البحث','المجلة والسنة','تاريخ الإصدار']};
-const AF={'':[$('#aCourseAr').value,$('#aCourseEn').value,''],thanks:['','','']};let aT='';
+const attRec=r=>({type:r.type||'att',_id:r.id,p:{nameAr:r.nameAr,nameEn:r.nameEn},passedAt:r.issuedAt||r.eventDate,eventDate:r.eventDate,courseAr:r.courseAr,courseEn:r.courseEn,hours:r.hours,cid:r.cid});
+const LB={'':['اسم الدورة بالعربية','اسم الدورة بالإنجليزية','تاريخ الحضور'],thanks:['عنوان البحث','المجلة','تاريخ النشر']};
+function dateField(el,t){el.type=t?'text':'date';el.dir=t?'ltr':'';el.placeholder=t?'2026-10':'';if(t)el.pattern='\\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\\d|3[01]))?)?';else el.removeAttribute('pattern');el.title=t?'السنة 2026، أو الشهر 2026-10، أو التاريخ كاملًا 2026-10-15':''}
+const AF={'':[$('#aCourseAr').value,$('#aCourseEn').value,'',''],thanks:['','','','']};let aT='';
 function attType(){
-  const t=$('#aType').value,v=['#aCourseAr','#aCourseEn','#aHours'];
-  if(t!==aT){AF[aT]=v.map(k=>$(k).value);v.forEach((k,i)=>$(k).value=AF[t][i]);aT=t}
+  const t=$('#aType').value,v=['#aCourseAr','#aCourseEn','#aHours','#aDate'];
+  if(t!==aT){AF[aT]=v.map(k=>$(k).value);dateField($('#aDate'),t);v.forEach((k,i)=>$(k).value=AF[t][i]);aT=t}
   $('#lCourseAr').textContent=LB[t][0];$('#lCourseEn').textContent=LB[t][1];$('#lDate').textContent=LB[t][2];
   $('#hoursBox').classList.toggle('hide',!!t);$('#aCourseAr').dir=t?'auto':'rtl';
-  $('#aHelp').textContent=t?'للباحثين المشاركين في بحث منشور. أصدر كل بحث على حدة، ويُكتب عنوانه ومجلته في الشهادة.':'للمتدربين الذين حضروا الدورة مباشرة. تصدر «شهادة حضور» دون درجة، ولها رقم ورمز QR للتحقق.';
+  $('#aHelp').textContent=t?'للباحثين المشاركين في بحث منشور. أصدر كل بحث على حدة، ويظهر في الشهادة عنوانه ومجلته وتاريخ نشره. اكتب السنة 2026، أو الشهر 2026-10، أو التاريخ كاملًا 2026-10-15.':'للمتدربين الذين حضروا الدورة مباشرة. تصدر «شهادة حضور» دون درجة، ولها رقم ورمز QR للتحقق.';
   attPreview();
 }
 $('#aType').onchange=attType;
 function openAtt(){
-  if(!$('#aDate').value){const d=new Date();$('#aDate').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
+  if(!aT&&!$('#aDate').value){const d=new Date();$('#aDate').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)}
   attType();renderAtt();if(attLoaded)return;
   $('#atb').innerHTML='<tr><td colspan="9" class="small" style="text-align:center;padding:20px">جارٍ التحميل…</td></tr>';
   attApi('att_list').then(()=>{attLoaded=true;attMsg('');renderAtt()}).catch(e=>{renderAtt();attMsg(attErr(e.message))});
@@ -3294,7 +3297,7 @@ function attParse(){
     seen.add(k);return r});
 }
 function attPreview(){
-  const L=attParse(),bad=L.filter(r=>r.bad).length,ready=L.length&&!bad&&$('#aCourseAr').value.trim()&&$('#aDate').value&&$('#aHours').checkValidity()&&L.length<=300;
+  const L=attParse(),bad=L.filter(r=>r.bad).length,ready=L.length&&!bad&&$('#aCourseAr').value.trim()&&$('#aDate').value&&$('#aDate').checkValidity()&&$('#aHours').checkValidity()&&L.length<=300;
   $('#aPrev').innerHTML=L.length?`<div class="tblwrap" style="max-height:300px"><table class="tbl"><thead><tr><th>#</th><th>الاسم بالعربية</th><th>الاسم بالإنجليزية</th><th>الجوال</th><th>الجهة</th><th>المراجعة</th></tr></thead><tbody>${L.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.nameAr||'—')}</td><td dir="ltr" style="text-align:right">${esc(r.nameEn||'—')}</td><td dir="ltr" style="text-align:right">${esc(r.mobile||'—')}</td><td>${esc(r.dept||'—')}</td><td class="${r.bad?'badcell':''}">${r.bad||'جاهز'}</td></tr>`).join('')}</tbody></table></div>`:'';
   $('#aCount').textContent=!L.length?'':L.length>300?'الحد الأعلى 300 اسم في المرة الواحدة.':bad?`صحّح ${bad} من ${L.length} قبل الإصدار.`:`عدد الأسماء: ${L.length}`;
   $('#aIssue').disabled=!ready;$('#aIssue').textContent=L.length&&!bad?`إصدار الشهادات (${L.length})`:'إصدار الشهادات';
@@ -3308,7 +3311,7 @@ $('#aPick').oninput=()=>{
 };
 $('#aIssue').onclick=async()=>{
   const L=attParse(),b=$('#aIssue'),c={courseAr:$('#aCourseAr').value.trim(),courseEn:$('#aCourseEn').value.trim(),eventDate:$('#aDate').value,hours:aT?'':$('#aHours').value,type:aT};
-  if(!confirm(`${aT?'شهادات شكر وتقدير للبحث':'شهادات حضور لدورة'} «${c.courseAr}» بتاريخ ${c.eventDate}. العدد: ${L.length}. هل تريد الإصدار؟`))return;
+  if(!confirm(`${aT?'شهادات شكر وتقدير للبحث':'شهادات حضور لدورة'} «${c.courseAr}»، ${aT?'تاريخ النشر':'بتاريخ'} ${c.eventDate}. العدد: ${L.length}. هل تريد الإصدار؟`))return;
   b.disabled=true;b.textContent='جارٍ الإصدار…';
   try{const r=await attApi('att_issue',{items:L.map(({bad,...x})=>({...x,...c}))});attLoaded=true;$('#aNames').value='';
     renderAtt();$('#aSes').value=c.eventDate+'|'+c.courseAr;renderAtt();
@@ -3320,9 +3323,9 @@ function attFiltered(){const q=$('#aq').value.trim().toLowerCase(),s=$('#aSes').
   return ATT.filter(r=>(!s||r.eventDate+'|'+r.courseAr===s)&&(!q||[r.nameAr,r.nameEn,r.mobile,r.dept,r.cid].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.eventDate.localeCompare(a.eventDate)||a.nameAr.localeCompare(b.nameAr,'ar'))}
 function renderAtt(){
   const sel=$('#aSes'),cur=sel.value,ses=[...new Set(ATT.map(r=>r.eventDate+'|'+r.courseAr))].sort().reverse();
-  sel.innerHTML='<option value="">كل الدورات</option>'+ses.map(s=>`<option value="${esc(s)}">${esc(s.slice(11))} – ${esc(s.slice(0,10))}</option>`).join('');sel.value=ses.includes(cur)?cur:'';
+  sel.innerHTML='<option value="">الكل</option>'+ses.map(s=>{const j=s.indexOf('|');return `<option value="${esc(s)}">${esc(s.slice(j+1).slice(0,70))} – ${esc(s.slice(0,j))}</option>`}).join('');sel.value=ses.includes(cur)?cur:'';
   const L=attFiltered();
-  $('#atb').innerHTML=L.map((r,i)=>`<tr class="${r.revokedAt?'off':''}"><td>${i+1}</td><td><b>${esc(r.nameAr)}</b><br><span class="small" dir="ltr">${esc(r.nameEn)}</span></td><td dir="ltr" style="text-align:right">${esc(r.mobile||'—')}</td><td>${esc(r.dept||'—')}</td><td>${r.type?'<span class="small">شكر وتقدير</span><br>':''}<bdi>${esc(r.courseAr)}</bdi>${r.type&&r.courseEn?`<br><span class="small"><bdi>${esc(r.courseEn)}</bdi></span>`:''}${r.hours?`<br><span class="small">الساعات: ${esc(r.hours)}</span>`:''}</td><td>${fmtD(r.eventDate+'T12:00:00')}</td><td dir="ltr" class="small">${esc(r.cid)}</td><td><span class="tag ${r.revokedAt?'x':'p'}">${r.revokedAt?'ملغاة':'سارية'}</span></td>
+  $('#atb').innerHTML=L.map((r,i)=>`<tr class="${r.revokedAt?'off':''}"><td>${i+1}</td><td><b>${esc(r.nameAr)}</b><br><span class="small" dir="ltr">${esc(r.nameEn)}</span></td><td dir="ltr" style="text-align:right">${esc(r.mobile||'—')}</td><td>${esc(r.dept||'—')}</td><td>${r.type?'<span class="small">شكر وتقدير</span><br>':''}<bdi>${esc(r.courseAr)}</bdi>${r.type&&r.courseEn?`<br><span class="small"><bdi>${esc(r.courseEn)}</bdi></span>`:''}${r.hours?`<br><span class="small">الساعات: ${esc(r.hours)}</span>`:''}</td><td>${r.type?evDate(r.eventDate):fmtD(r.eventDate+'T12:00:00')}</td><td dir="ltr" class="small">${esc(r.cid)}</td><td><span class="tag ${r.revokedAt?'x':'p'}">${r.revokedAt?'ملغاة':'سارية'}</span></td>
     <td class="acts" data-id="${esc(r.id)}">${r.revokedAt?'':'<button class="linkbtn" data-a="view" type="button">عرض</button><button class="linkbtn" data-a="pdf" type="button">PDF</button><button class="linkbtn" data-a="edit" type="button">تعديل</button>'}<button class="linkbtn ${r.revokedAt?'':'danger'}" data-a="rev" type="button">${r.revokedAt?'إعادة تفعيل':'إلغاء'}</button></td></tr>`).join('')||'<tr><td colspan="9" class="small" style="text-align:center;padding:20px">لا توجد شهادات.</td></tr>';
   $('#atCount').textContent=ATT.length?`المعروض ${L.length} من ${ATT.length}`:'';
 }
@@ -3331,7 +3334,7 @@ $('#atb').onclick=async e=>{
   const b=e.target.closest('button');if(!b)return;const r=ATT.find(x=>x.id===b.parentElement.dataset.id);if(!r)return;
   if(b.dataset.a==='view'){renderCert(attRec(r));show('cert')}
   if(b.dataset.a==='pdf')downloadCerts([attRec(r)],b);
-  if(b.dataset.a==='edit'){editId=r.id;['nameAr','nameEn','mobile','dept','courseAr','courseEn','eventDate','hours'].forEach(k=>$('#e'+k[0].toUpperCase()+k.slice(1)).value=r[k]||'');$('#eErr').textContent='';const m=LB[r.type||''];$('#mCourseAr').textContent=m[0];$('#mCourseEn').textContent=m[1];$('#mDate').textContent=m[2];$('#mHours').classList.toggle('hide',!!r.type);$('#eCourseAr').dir=r.type?'auto':'rtl';$('#aModal').classList.remove('hide');$('#eNameAr').focus()}
+  if(b.dataset.a==='edit'){editId=r.id;['nameAr','nameEn','mobile','dept','courseAr','courseEn','eventDate','hours'].forEach(k=>$('#e'+k[0].toUpperCase()+k.slice(1)).value=r[k]||'');$('#eErr').textContent='';dateField($('#eEventDate'),r.type);$('#eEventDate').value=r.eventDate;const m=LB[r.type||''];$('#mCourseAr').textContent=m[0];$('#mCourseEn').textContent=m[1];$('#mDate').textContent=m[2];$('#mHours').classList.toggle('hide',!!r.type);$('#eCourseAr').dir=r.type?'auto':'rtl';$('#aModal').classList.remove('hide');$('#eNameAr').focus()}
   if(b.dataset.a==='rev'){const off=!r.revokedAt;
     if(!confirm(off?`إلغاء شهادة ${r.nameAr}؟ سيظهر عند التحقق أنها ملغاة، ويمكنك إعادة تفعيلها.`:`إعادة تفعيل شهادة ${r.nameAr}؟`))return;
     b.disabled=true;try{await attApi('att_revoke',{id:r.id,revoked:off});attMsg(off?'أُلغيت الشهادة.':'أُعيد تفعيل الشهادة.',true)}catch(x){attMsg(attErr(x.message))}renderAtt()}
